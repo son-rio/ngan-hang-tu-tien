@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore { match /databases/{database}/documents {
+function auth(){return request.auth != null;}
+match /rooms/{room}/players/{uid} {
+allow read: if auth();
+allow create: if auth() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['name','xp','gold','energy','last']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 24 && request.resource.data.xp == 0 && request.resource.data.gold == 0 && request.resource.data.energy == 100 && request.resource.data.last == 0;
+allow update: if auth() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xp','gold','energy','last']) && request.resource.data.last is int && request.resource.data.last > resource.data.last && request.resource.data.last <= request.time.toMillis()+5000 && request.resource.data.last >= request.time.toMillis()-10000 && request.resource.data.last-resource.data.last >= 1500 && request.resource.data.energy >= 0 && request.resource.data.energy <= 100 && validMove();
+function move(x,g,e){return request.resource.data.xp == resource.data.xp+x && request.resource.data.gold == resource.data.gold+g && request.resource.data.energy == resource.data.energy-e;}
+function validMove(){return move(10,5,5)||move(40,30,15)||move(25,20,10)||move(20,15,8)||move(35,20,15)||(request.resource.data.xp==resource.data.xp && request.resource.data.gold==resource.data.gold && request.resource.data.energy==100);}
+}
+match /rooms/{room}/messages/{id} {allow read: if auth();allow create: if auth() && exists(/databases/$(database)/documents/rooms/$(room)/players/$(request.auth.uid)) && request.resource.data.keys().hasOnly(['uid','name','text','at']) && request.resource.data.uid==request.auth.uid && request.resource.data.name==get(/databases/$(database)/documents/rooms/$(room)/players/$(request.auth.uid)).data.name && request.resource.data.text is string && request.resource.data.text.size()>0 && request.resource.data.text.size()<=200 && request.resource.data.at==request.time;}
+}}
